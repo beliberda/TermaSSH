@@ -28,8 +28,9 @@ fn now_secs() -> u64 {
         .unwrap_or(0)
 }
 
-fn boot_time() -> u64 {
-    sysinfo::System::boot_time()
+/// None when the boot time can't be determined; the key is then never remembered/restored.
+fn boot_time() -> Option<u64> {
+    sysinfo::System::boot_time().ok()
 }
 
 fn entry() -> Result<keyring::Entry, String> {
@@ -47,7 +48,7 @@ pub fn remember(key: &[u8; KEY_LEN], ttl_secs: Option<u64>) -> Result<(), String
     let now = now_secs();
     let stored = Stored {
         key: STANDARD.encode(key),
-        boot_time: boot_time(),
+        boot_time: boot_time().ok_or_else(|| "boot time unavailable".to_string())?,
         expires_at: ttl_secs.map(|t| now.saturating_add(t)),
     };
     let json = serde_json::to_string(&stored).map_err(|e| e.to_string())?;
@@ -64,7 +65,7 @@ pub fn restore() -> Option<[u8; KEY_LEN]> {
             return None;
         }
     };
-    if !is_valid(&stored, now_secs(), boot_time()) {
+    if !boot_time().is_some_and(|boot| is_valid(&stored, now_secs(), boot)) {
         forget();
         return None;
     }

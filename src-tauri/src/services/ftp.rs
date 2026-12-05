@@ -313,7 +313,8 @@ pub async fn download_file(
         }
     }
 
-    ftp.finalize_retr_stream(stream)
+    stream
+        .finish()
         .await
         .map_err(|e| IpcError::with_str_detail("ftp.finalizeFailed", "raw", e.to_string()))?;
 

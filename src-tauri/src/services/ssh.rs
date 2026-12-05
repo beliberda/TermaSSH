@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
 use anyhow::{anyhow, Context, Result};
-use async_trait::async_trait;
 use russh::client::{self, Handle, Msg};
+use russh::keys::{load_secret_key, PrivateKeyWithHashAlg, PublicKeyOrCertificate};
 use russh::{Channel, ChannelMsg};
-use russh_keys::load_secret_key;
 use tauri::AppHandle;
 use tokio::sync::{mpsc, Mutex};
 
@@ -22,13 +21,12 @@ pub enum ChannelCommand {
 
 pub struct SshClient;
 
-#[async_trait]
 impl client::Handler for SshClient {
     type Error = russh::Error;
 
     async fn check_server_key(
         &mut self,
-        _server_public_key: &russh_keys::key::PublicKey,
+        _server_public_key: &PublicKeyOrCertificate,
     ) -> Result<bool, Self::Error> {
         Ok(true)
     }
@@ -142,7 +140,7 @@ async fn authenticate(
                 .authenticate_password(&session.username, pwd)
                 .await
                 .map_err(|e| IpcError::with_str_detail("ssh.authFailed", "raw", e.to_string()))?;
-            if !ok {
+            if !ok.success() {
                 return Err(IpcError::new("ssh.authFailed"));
             }
         }
@@ -157,11 +155,19 @@ async fn authenticate(
                 .filter(|p| !p.is_empty());
             let key_pair = load_secret_key(key_path, passphrase)
                 .map_err(|e| IpcError::with_str_detail("ssh.keyLoadFailed", "raw", e.to_string()))?;
+            let hash_alg = handle
+                .best_supported_rsa_hash()
+                .await
+                .map_err(|e| IpcError::with_str_detail("ssh.keyAuthFailed", "raw", e.to_string()))?
+                .flatten();
             let ok = handle
-                .authenticate_publickey(&session.username, Arc::new(key_pair))
+                .authenticate_publickey(
+                    &session.username,
+                    PrivateKeyWithHashAlg::new(Arc::new(key_pair), hash_alg),
+                )
                 .await
                 .map_err(|e| IpcError::with_str_detail("ssh.keyAuthFailed", "raw", e.to_string()))?;
-            if !ok {
+            if !ok.success() {
                 return Err(IpcError::new("ssh.keyAuthFailed"));
             }
         }

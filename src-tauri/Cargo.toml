@@ -25,22 +25,21 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-shell = "2"
 tokio = { version = "1", features = ["full"] }
-russh = "0.44"
-russh-keys = "0.44"
+russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "key-ecdsa", "key-rsa", "key-encryption", "hash-sha1"] }
 uuid = { version = "1", features = ["v4"] }
 anyhow = "1"
-thiserror = "1"
-base64 = "0.22"
+thiserror = "2"
+base64 = "0.23"
 async-trait = "0.1"
 futures = "0.3"
-russh-sftp = "2.3"
+russh-sftp = "4"
 chrono = "0.4"
-suppaftp = { version = "8", features = ["tokio"] }
+suppaftp = { version = "13", features = ["tokio"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 open = "5"
-dirs = "6"
+dirs = "7"
 argon2 = "0.5"
 aes-gcm = "0.10"
 zeroize = { version = "1", features = ["derive"] }
@@ -49,4 +48,4 @@ portable-pty = "0.9"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 keyring = { version = "3", features = ["apple-native", "windows-native", "sync-secret-service"] }
-sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
