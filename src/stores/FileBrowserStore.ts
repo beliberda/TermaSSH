@@ -1,3 +1,4 @@
+import { confirmDelete, type ConfirmAnchor } from '@/ui/confirm/confirmStore';
 import { makeAutoObservable, runInAction } from 'mobx';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { ConnectionStatus, SftpEntry } from '@/types';
@@ -11,6 +12,7 @@ import type { TerminalStore } from './TerminalStore';
 import type { SessionStore } from './SessionStore';
 import type { FileConnectionStore } from './FileConnectionStore';
 import type { SettingsStore } from './SettingsStore';
+import type { TransferStore } from './TransferStore';
 import type { WorkspaceStore } from './WorkspaceStore';
 
 function joinRemotePath(parent: string, name: string): string {
@@ -22,12 +24,6 @@ function joinRemotePath(parent: string, name: string): string {
 function basename(path: string): string {
   const parts = path.split(/[/\\]/).filter(Boolean);
   return parts[parts.length - 1] ?? path;
-}
-
-function joinLocalPath(dir: string, name: string): string {
-  const separator = dir.includes('\\') ? '\\' : '/';
-  const trimmed = dir.replace(/[/\\]+$/, '');
-  return `${trimmed}${separator}${name}`;
 }
 
 function mapFileError(e: unknown, fallbackCode: string): AppError {
@@ -49,8 +45,15 @@ export class FileBrowserStore {
   private connectionStatus: ConnectionStatus | null = null;
   private settingsStore: SettingsStore | null = null;
   private workspaceStore: WorkspaceStore | null = null;
+  private transferStore: TransferStore | null = null;
+  private sessionStoreRef: SessionStore | null = null;
   /** Remote browse delegated to FileTransferWorkspace (double panel). */
   private remoteBrowseSuspended = false;
+
+  /** True while the dual-pane workspace owns the remote browse (and its own queue panel). */
+  get isRemoteBrowseSuspended(): boolean {
+    return this.remoteBrowseSuspended;
+  }
 
   constructor() {
     makeAutoObservable(this);
@@ -58,6 +61,17 @@ export class FileBrowserStore {
 
   setSettingsStore(settingsStore: SettingsStore) {
     this.settingsStore = settingsStore;
+  }
+
+  /** Sidebar uploads/downloads go through the shared transfer queue (progress, cancel). */
+  setTransferStore(transferStore: TransferStore, sessionStore: SessionStore) {
+    this.transferStore = transferStore;
+    this.sessionStoreRef = sessionStore;
+    transferStore.onQueueSettled(() => {
+      if (this.connectionId && !this.remoteBrowseSuspended) {
+        void this.loadDir(this.cwd);
+      }
+    });
   }
 
   setWorkspaceStore(workspaceStore: WorkspaceStore) {
@@ -407,7 +421,7 @@ export class FileBrowserStore {
     }
   }
 
-  async deleteEntry(entry: SftpEntry) {
+  async deleteEntry(entry: SftpEntry, anchor?: ConfirmAnchor) {
     if (!this.connectionId) return;
 
     // Перед удалением сбрасываем inline rename, чтобы не оставлять инпут "висеть"
@@ -426,13 +440,14 @@ export class FileBrowserStore {
           entry.path,
         );
 
-        const ok = window.confirm(
-          i18n.t('files.confirm.deleteDir', {
+        const ok = await confirmDelete(
+i18n.t('files.confirm.deleteDir', {
             name: entry.name,
             path: entry.path,
             count,
           }),
-        );
+anchor,
+);
         if (!ok) {
           runInAction(() => {
             this.isLoading = false;
@@ -452,7 +467,7 @@ export class FileBrowserStore {
       return;
     }
 
-    if (!window.confirm(i18n.t('files.confirm.deleteFile', { name: entry.name }))) {
+    if (!(await confirmDelete(i18n.t('files.confirm.deleteFile', { name: entry.name }), anchor))) {
       return;
     }
 
@@ -499,80 +514,84 @@ export class FileBrowserStore {
   }
 
   async upload() {
-    if (!this.connectionId) return;
+    if (!this.connectionId || !this.transferStore) return;
 
     runInAction(() => {
-      this.isLoading = true;
       this.error = null;
     });
 
     try {
-      const selected = await open({ multiple: false });
-      if (!selected || Array.isArray(selected)) return;
+      const selected = await open({ multiple: true });
+      if (!selected) return;
+      const paths = Array.isArray(selected) ? selected : [selected];
+      if (paths.length === 0) return;
 
-      const remotePath = joinRemotePath(this.cwd, basename(selected));
-      await sftpIpc.sftpUpload(this.connectionId, selected, remotePath);
-      await this.loadDir(this.cwd);
+      void this.transferStore.enqueueUpload(
+        paths.map((p) => ({ path: p, name: basename(p), isDirectory: false })),
+        this.cwd,
+        this.connectionId,
+      );
     } catch (e) {
       runInAction(() => {
         this.error = mapFileError(e, 'files.uploadFailed');
-      });
-    } finally {
-      runInAction(() => {
-        this.isLoading = false;
       });
     }
   }
 
   async download(entry: SftpEntry) {
-    if (!this.connectionId) return;
+    if (!this.connectionId || !this.transferStore) return;
 
     runInAction(() => {
-      this.isLoading = true;
       this.error = null;
     });
+
+    const session =
+      this.sessionStoreRef?.sessions.find((s) => s.id === this.sessionId) ?? null;
 
     try {
       if (entry.isDirectory) {
         const localDir = await open({ directory: true });
-        if (!localDir || Array.isArray(localDir)) {
-          runInAction(() => {
-            this.isLoading = false;
-          });
-          return;
-        }
+        if (!localDir || Array.isArray(localDir)) return;
 
-        const destPath = joinLocalPath(localDir, entry.name);
-        await sftpIpc.sftpDownload(
+        void this.transferStore.enqueueDownload(
+          [
+            {
+              path: entry.path,
+              name: entry.name,
+              isDirectory: true,
+              size: entry.size,
+              modifiedAt: entry.modifiedAt,
+            },
+          ],
+          localDir,
           this.connectionId,
-          entry.path,
-          destPath,
-          true,
+          session,
         );
-      } else {
-        const localPath = await save({ defaultPath: entry.name });
-        if (!localPath) {
-          runInAction(() => {
-            this.isLoading = false;
-          });
-          return;
-        }
-
-        await sftpIpc.sftpDownload(
-          this.connectionId,
-          entry.path,
-          localPath,
-          false,
-        );
+        return;
       }
 
-      runInAction(() => {
-        this.isLoading = false;
-      });
+      const localPath = await save({ defaultPath: entry.name });
+      if (!localPath) return;
+
+      const sep = Math.max(localPath.lastIndexOf('/'), localPath.lastIndexOf('\\'));
+      void this.transferStore.enqueueDownload(
+        [
+          {
+            path: entry.path,
+            name: entry.name,
+            isDirectory: false,
+            size: entry.size,
+            modifiedAt: entry.modifiedAt,
+            localName: localPath.slice(sep + 1),
+          },
+        ],
+        localPath.slice(0, sep + 1) || localPath,
+        this.connectionId,
+        session,
+      );
     } catch (e) {
       runInAction(() => {
         this.error = mapFileError(e, 'files.downloadFailed');
-        this.isLoading = false;
       });
     }
   }

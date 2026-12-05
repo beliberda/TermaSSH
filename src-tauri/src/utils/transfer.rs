@@ -1,8 +1,14 @@
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use tauri::AppHandle;
 
 use crate::error::{IpcError, IpcResult};
 use crate::events::emit_transfer_progress;
 use crate::services::transfer_cancel::TransferCancelRegistry;
+
+/// Minimum gap between `running` progress events for one transfer.
+const EMIT_INTERVAL: Duration = Duration::from_millis(100);
 
 pub struct TransferProgress<'a> {
     app: &'a AppHandle,
@@ -12,6 +18,7 @@ pub struct TransferProgress<'a> {
     direction: &'a str,
     bytes_total: u64,
     cancel: Option<&'a TransferCancelRegistry>,
+    last_emit: Mutex<Instant>,
 }
 
 impl<'a> TransferProgress<'a> {
@@ -45,7 +52,13 @@ impl<'a> TransferProgress<'a> {
             direction,
             bytes_total,
             cancel,
+            last_emit: Mutex::new(Instant::now()),
         }
+    }
+
+    pub fn was_cancelled(&self) -> bool {
+        self.cancel
+            .map_or(false, |registry| registry.is_cancelled(self.transfer_id))
     }
 
     pub fn check_cancelled(&self) -> IpcResult<()> {
@@ -59,6 +72,14 @@ impl<'a> TransferProgress<'a> {
     }
 
     pub fn update(&self, bytes_done: u64) {
+        if bytes_done < self.bytes_total {
+            if let Ok(mut last) = self.last_emit.lock() {
+                if last.elapsed() < EMIT_INTERVAL {
+                    return;
+                }
+                *last = Instant::now();
+            }
+        }
         emit_transfer_progress(
             self.app,
             self.transfer_id,

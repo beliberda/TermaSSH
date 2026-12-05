@@ -29,6 +29,10 @@ export interface TransferTask {
   error?: string;
   /** Delete localPath once this task settles (e.g. it's a staged copy of a file dropped in from outside the app). */
   cleanupLocalAfter?: boolean;
+  /** Target was already confirmed by the user (e.g. save dialog) - skip the conflict check. */
+  overwrite?: boolean;
+  /** Smoothed transfer speed, bytes per second (running tasks only). */
+  speedBps?: number;
 }
 
 export interface FileConflictInfo {

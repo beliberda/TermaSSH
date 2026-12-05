@@ -1,6 +1,7 @@
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useStores } from '@stores/index';
+import { formatBytes, formatEta, formatSpeed } from '@utils/formatBytes';
 import styles from './TransferQueuePanel.module.css';
 
 function formatProgress(done: number, total: number): string {
@@ -128,6 +129,14 @@ export const TransferQueuePanel = observer(function TransferQueuePanel() {
                 </div>
                 <span className={styles.progress}>
                   {formatProgress(task.bytesDone, task.bytesTotal)}
+                  {task.bytesTotal > 0 &&
+                    ` · ${formatBytes(task.bytesDone)} / ${formatBytes(task.bytesTotal)}`}
+                  {task.status === 'running' && task.speedBps
+                    ? ` · ${formatSpeed(task.speedBps)}`
+                    : ''}
+                  {task.status === 'running' && task.speedBps
+                    ? ` · ${formatEta((task.bytesTotal - task.bytesDone) / task.speedBps)}`
+                    : ''}
                 </span>
               </div>
             );

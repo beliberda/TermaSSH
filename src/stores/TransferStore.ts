@@ -74,6 +74,8 @@ export class TransferStore {
   private conflictSession: SessionConfig | null = null;
   private cancelledIds = new Set<string>();
   private conflictMutex: Promise<void> = Promise.resolve();
+  private settledListeners: Array<() => void> = [];
+  private speedSamples = new Map<string, { t: number; bytes: number }>();
 
   constructor() {
     makeAutoObservable(this);
@@ -89,6 +91,11 @@ export class TransferStore {
     this.remoteBrowserStore = remoteBrowserStore;
     this.sessionStore = sessionStore;
     this.settingsStore = settingsStore;
+  }
+
+  /** Called whenever the queue has drained a batch (used to refresh file lists). */
+  onQueueSettled(listener: () => void) {
+    this.settledListeners.push(listener);
   }
 
   async initListeners() {
@@ -205,7 +212,7 @@ export class TransferStore {
   }
 
   cancelAll() {
-    const connectionId = this.remoteBrowserStore?.connectionId;
+    const connectionIds = new Set<string>();
     for (const task of this.tasks) {
       if (task.status === 'queued') {
         runInAction(() => {
@@ -213,9 +220,10 @@ export class TransferStore {
         });
       } else if (task.status === 'running') {
         this.cancelledIds.add(task.id);
+        connectionIds.add(task.connectionId);
       }
     }
-    if (connectionId) {
+    for (const connectionId of connectionIds) {
       void transferIpc.cancelAllTransfers(connectionId);
     }
   }
@@ -377,6 +385,8 @@ export class TransferStore {
       isDirectory: boolean;
       size: number;
       modifiedAt?: string;
+      /** Local file name when it differs from the remote one (save dialog). */
+      localName?: string;
     }[],
     localDir: string,
     connectionId: string,
@@ -435,12 +445,13 @@ export class TransferStore {
           connectionId,
           fileName: entry.name,
           direction: 'download',
-          localPath: joinLocalPath(localDir, entry.name),
+          localPath: joinLocalPath(localDir, entry.localName ?? entry.name),
           remotePath: entry.path,
           isDirectory: false,
           status: 'queued',
           bytesDone: 0,
           bytesTotal: entry.size,
+          overwrite: entry.localName !== undefined,
         });
       }
     }
@@ -508,7 +519,30 @@ export class TransferStore {
     const task = this.tasks.find((t) => t.id === payload.transferId);
     if (!task) return;
 
+    const now = performance.now();
+    const prev = this.speedSamples.get(payload.transferId);
+    let speed = task.speedBps;
+    if (payload.status === 'running') {
+      if (prev && now - prev.t >= 300) {
+        const inst = ((payload.bytesDone - prev.bytes) * 1000) / (now - prev.t);
+        speed = speed ? speed * 0.6 + inst * 0.4 : inst;
+        this.speedSamples.set(payload.transferId, {
+          t: now,
+          bytes: payload.bytesDone,
+        });
+      } else if (!prev) {
+        this.speedSamples.set(payload.transferId, {
+          t: now,
+          bytes: payload.bytesDone,
+        });
+      }
+    } else {
+      this.speedSamples.delete(payload.transferId);
+      speed = undefined;
+    }
+
     runInAction(() => {
+      task.speedBps = speed !== undefined && speed > 0 ? speed : undefined;
       task.bytesDone = payload.bytesDone;
       task.bytesTotal = payload.bytesTotal;
       if (payload.status === 'running') task.status = 'running';
@@ -544,6 +578,7 @@ export class TransferStore {
       });
       this.remoteBrowserStore?.refresh();
       this.localBrowserStore?.refresh();
+      this.settledListeners.forEach((fn) => fn());
 
       const needsDrain =
         this.queueDrainPending ||
@@ -669,7 +704,7 @@ export class TransferStore {
       return;
     }
 
-    if (task.direction === 'download' && !task.isDirectory) {
+    if (task.direction === 'download' && !task.isDirectory && !task.overwrite) {
       const action = await this.checkConflictSerial(
         task,
         this.conflictSession,

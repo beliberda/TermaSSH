@@ -4,7 +4,7 @@ use std::sync::Arc;
 use russh_sftp::client::SftpSession;
 use serde_json::json;
 use tauri::AppHandle;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::Mutex;
 
 use crate::error::{IpcError, IpcResult};
@@ -15,6 +15,9 @@ use crate::services::transfer_cancel::TransferCancelRegistry;
 use crate::utils::cache_paths::open_cache_path;
 use crate::utils::sftp_paths::{normalize_remote_path, remote_parent_path};
 use crate::utils::transfer::TransferProgress;
+
+/// Chunk size for streamed uploads/downloads (progress is reported per chunk).
+const TRANSFER_CHUNK: usize = 256 * 1024;
 
 #[derive(Clone)]
 pub struct SftpSessionCache {
@@ -283,66 +286,60 @@ async fn upload_file_with_session(
         _ => None,
     };
 
-    const CHUNK: usize = 64 * 1024;
-    let mut data = Vec::with_capacity(file_size as usize);
-    let mut file = std::fs::File::open(local)
-        .map_err(|e| IpcError::with_str_detail("fs.openLocalFailed", "raw", e.to_string()))?;
-    use std::io::Read;
-    let mut buf = [0u8; CHUNK];
-    let mut total_read = 0u64;
-    loop {
-        if let Some(ref p) = progress {
-            p.check_cancelled()?;
-        } else if let Some(registry) = cancel {
-            registry.check_not_cancelled(transfer_id)?;
-        }
-
-        let n = file
-            .read(&mut buf)
-            .map_err(|e| IpcError::with_str_detail("fs.readLocalFailed", "raw", e.to_string()))?;
-        if n == 0 {
-            break;
-        }
-        data.extend_from_slice(&buf[..n]);
-        total_read += n as u64;
-        if let Some(ref p) = progress {
-            p.update(total_read);
-        }
-    }
-
     let remote_path = normalize_remote_path(remote_path);
     if let Some(parent) = remote_parent_path(&remote_path) {
         ensure_remote_dir_all(sftp, &parent).await?;
     }
 
+    let upload_err = |raw: String, remote_path: &str| {
+        IpcError::with_details(
+            "sftp.uploadFailed",
+            json!({ "raw": raw, "remotePath": remote_path }),
+        )
+    };
+
     let result = async {
+        let mut local_file = tokio::fs::File::open(local)
+            .await
+            .map_err(|e| IpcError::with_str_detail("fs.openLocalFailed", "raw", e.to_string()))?;
         let mut file = sftp
             .create(&remote_path)
             .await
-            .map_err(|e| {
-                IpcError::with_details(
-                    "sftp.uploadFailed",
-                    json!({ "raw": e.to_string(), "remotePath": remote_path.clone() }),
-                )
+            .map_err(|e| upload_err(e.to_string(), &remote_path))?;
+
+        let mut buf = vec![0u8; TRANSFER_CHUNK];
+        let mut sent = 0u64;
+        loop {
+            if let Some(ref p) = progress {
+                p.check_cancelled()?;
+            } else if let Some(registry) = cancel {
+                registry.check_not_cancelled(transfer_id)?;
+            }
+
+            let n = local_file.read(&mut buf).await.map_err(|e| {
+                IpcError::with_str_detail("fs.readLocalFailed", "raw", e.to_string())
             })?;
-        file.write_all(&data).await.map_err(|e| {
-            IpcError::with_details(
-                "sftp.uploadFailed",
-                json!({ "raw": e.to_string(), "remotePath": remote_path.clone() }),
-            )
-        })?;
-        file.shutdown().await.map_err(|e| {
-            IpcError::with_details(
-                "sftp.uploadFailed",
-                json!({ "raw": e.to_string(), "remotePath": remote_path.clone() }),
-            )
-        })
+            if n == 0 {
+                break;
+            }
+            file.write_all(&buf[..n])
+                .await
+                .map_err(|e| upload_err(e.to_string(), &remote_path))?;
+            sent += n as u64;
+            if let Some(ref p) = progress {
+                p.update(sent);
+            }
+        }
+
+        file.shutdown()
+            .await
+            .map_err(|e| upload_err(e.to_string(), &remote_path))
     }
     .await;
 
     match (&result, &progress) {
         (Ok(()), Some(p)) => p.done(),
-        (Err(_), Some(p)) => p.error(),
+        (Err(_), Some(p)) if !p.was_cancelled() => p.error(),
         _ => {}
     }
 
@@ -434,31 +431,60 @@ async fn download_file_with_session(
         registry.check_not_cancelled(transfer_id)?;
     }
 
-    let data = sftp.read(&remote_path).await.map_err(|e| {
-        if let Some(ref p) = progress {
-            p.error();
+    let result = async {
+        if let Some(parent) = Path::new(local_path).parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent).map_err(|e| {
+                    IpcError::with_str_detail("fs.createLocalDirFailed", "raw", e.to_string())
+                })?;
+            }
         }
-        IpcError::with_str_detail("sftp.readFailed", "raw", e.to_string())
-    })?;
 
-    if let Some(ref p) = progress {
-        p.update(file_size);
-    }
+        let mut remote = sftp
+            .open(&remote_path)
+            .await
+            .map_err(|e| IpcError::with_str_detail("sftp.readFailed", "raw", e.to_string()))?;
+        let mut out = tokio::fs::File::create(local_path)
+            .await
+            .map_err(|e| IpcError::with_str_detail("fs.writeLocalFailed", "raw", e.to_string()))?;
 
-    if let Some(parent) = Path::new(local_path).parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent).map_err(|e| {
-                IpcError::with_str_detail("fs.createLocalDirFailed", "raw", e.to_string())
+        let mut buf = vec![0u8; TRANSFER_CHUNK];
+        let mut received = 0u64;
+        loop {
+            if let Some(ref p) = progress {
+                p.check_cancelled()?;
+            } else if let Some(registry) = cancel {
+                registry.check_not_cancelled(transfer_id)?;
+            }
+
+            let n = remote.read(&mut buf).await.map_err(|e| {
+                IpcError::with_str_detail("sftp.readFailed", "raw", e.to_string())
             })?;
+            if n == 0 {
+                break;
+            }
+            out.write_all(&buf[..n]).await.map_err(|e| {
+                IpcError::with_str_detail("fs.writeLocalFailed", "raw", e.to_string())
+            })?;
+            received += n as u64;
+            if let Some(ref p) = progress {
+                p.update(received);
+            }
         }
-    }
 
-    let result = std::fs::write(local_path, data)
-        .map_err(|e| IpcError::with_str_detail("fs.writeLocalFailed", "raw", e.to_string()));
+        out.flush()
+            .await
+            .map_err(|e| IpcError::with_str_detail("fs.writeLocalFailed", "raw", e.to_string()))
+    }
+    .await;
+
+    if result.is_err() {
+        let _ = tokio::fs::remove_file(local_path).await;
+    }
 
     match (&result, &progress) {
         (Ok(()), Some(p)) => p.done(),
-        (Err(_), Some(p)) => p.error(),
+        (Err(_), Some(p)) if !p.was_cancelled() => p.error(),
         _ => {}
     }
 

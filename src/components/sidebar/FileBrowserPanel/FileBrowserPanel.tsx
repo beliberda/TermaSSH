@@ -1,3 +1,4 @@
+import { TransferQueuePanel } from '@components/fileTransfer/TransferQueuePanel/TransferQueuePanel';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
@@ -94,6 +95,7 @@ export const FileBrowserPanel = observer(function FileBrowserPanel() {
           <p className={styles.error}>{fileErrorMessage}</p>
         )}
         <SftpFileList />
+        {!fileBrowserStore.isRemoteBrowseSuspended && <TransferQueuePanel />}
         {fileBrowserStore.isLoading && fileBrowserStore.entries.length > 0 && (
           <p className={styles.loadingBottom}>{t('files.updating')}</p>
         )}
