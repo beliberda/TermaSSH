@@ -11,6 +11,8 @@
     "dialog:allow-open",
     "dialog:allow-save",
     "core:event:default",
+    "updater:default",
+    "process:allow-restart",
     {
       "identifier": "opener:allow-open-path",
       "allow": [

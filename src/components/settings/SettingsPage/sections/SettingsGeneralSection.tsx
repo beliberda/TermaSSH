@@ -1,4 +1,6 @@
+import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
+import { useStores } from '@stores/index';
 import { LOCALES } from '@i18n/config';
 import type { AppSettings } from '@/types';
 import styles from '../SettingsPage.module.css';
@@ -8,12 +10,46 @@ type Props = {
   onChange: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
 };
 
-export function SettingsGeneralSection({ values, onChange }: Props) {
+export const SettingsGeneralSection = observer(function SettingsGeneralSection({
+  values,
+  onChange,
+}: Props) {
   const { t } = useTranslation();
+  const { updateStore } = useStores();
 
   return (
     <>
       <h2 className={styles.sectionTitle}>{t('settings.groups.general')}</h2>
+      <div className={styles.field}>
+        <span className={styles.label}>
+          {t('update.currentVersion', { version: updateStore.currentVersion })}
+        </span>
+        <div className={styles.keyRow}>
+          <button
+            type="button"
+            className={styles.browseBtn}
+            disabled={
+              updateStore.status === 'checking' ||
+              updateStore.status === 'downloading'
+            }
+            onClick={() =>
+              void (updateStore.status === 'available'
+                ? updateStore.install()
+                : updateStore.check())
+            }
+          >
+            {updateStore.status === 'available'
+              ? t('update.installVersion', { version: updateStore.version })
+              : t('update.check')}
+          </button>
+          <span className={styles.hint}>
+            {updateStore.status === 'checking' && t('update.checking')}
+            {updateStore.status === 'upToDate' && t('update.upToDate')}
+            {updateStore.status === 'error' &&
+              `${t('update.error')}: ${updateStore.error ?? ''}`}
+          </span>
+        </div>
+      </div>
       <div className={styles.field}>
         <label className={styles.label} htmlFor="settings-language">
           {t('settings.language')}
@@ -51,4 +87,4 @@ export function SettingsGeneralSection({ values, onChange }: Props) {
       </div>
     </>
   );
-}
+});

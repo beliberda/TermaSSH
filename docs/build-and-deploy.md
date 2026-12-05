@@ -220,7 +220,7 @@ npm run tauri:build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
 
 ### Установка для пользователей (Windows)
 
-1. Скачать `TermaSSH_*_x64-setup.exe` (NSIS) или `TermaSSH_*_x64_*.msi` из [GitHub Releases](https://github.com/beliberda/term-desktop/releases).
+1. Скачать `TermaSSH_*_x64-setup.exe` (NSIS) или `TermaSSH_*_x64_*.msi` из [GitHub Releases](https://github.com/beliberda/TermaSSH/releases).
 2. Запустить установщик.
 3. Открыть TermaSSH из меню Пуск.
 
@@ -273,3 +273,24 @@ npm run tauri:build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
 | Node.js — Downloads | https://nodejs.org/ |
 | Vite | https://vite.dev/ |
 | React | https://react.dev/ |
+
+## Автообновление
+
+Приложение проверяет обновления через `latest.json`, который `tauri-action` прикрепляет к GitHub Release
+(`https://github.com/beliberda/TermaSSH/releases/latest/download/latest.json`). Отдельный сервер не нужен.
+
+**Один раз:**
+
+1. Сгенерировать ключи подписи: `npx tauri signer generate -w ~/.tauri/termassh.key`.
+2. Добавить секреты репозитория (Settings → Secrets and variables → Actions):
+   `TAURI_SIGNING_PRIVATE_KEY` (содержимое файла `termassh.key`) и `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. Публичный ключ (`termassh.key.pub`) прописан в `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
+
+Потеря приватного ключа или пароля делает невозможным выпуск обновлений для уже установленных копий.
+
+**Выпуск версии:**
+
+1. `npm version <новая версия>` и `git push --follow-tags` (тег `v*` запускает workflow Release).
+2. Дождаться завершения всех джобов (Windows, macOS ×2, Linux). Релиз создаётся черновиком.
+3. Проверить артефакты и **опубликовать** черновик: пока он не опубликован, `/releases/latest` его не видит
+   и пользователи обновление не получат.

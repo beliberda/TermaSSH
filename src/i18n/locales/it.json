@@ -225,11 +225,22 @@
     "rememberPassword": "Remember password",
     "rememberLockedHint": "Unlock the vault in settings to save passwords",
     "lock": "Lock vault",
+    "remember": {
+      "label": "Ricorda la password principale",
+      "untilReboot": "Fino al riavvio del sistema",
+      "duration": "Limita nel tempo",
+      "never": "Non ricordare",
+      "hours": "{{count}} h",
+      "days": "{{count}} g",
+      "hint": "Salvata nell archivio segreti del sistema. Eliminata al riavvio o alla scadenza."
+    },
     "unlock": {
       "title": "Unlock password vault",
       "hint": "Enter your master password to use saved connection passwords.",
       "action": "Unlock",
-      "skip": "Continue without vault"
+      "skip": "Continue without vault",
+      "connectHint": "Inserisci la password principale per connetterti con la password salvata.",
+      "enterManually": "Inserisci la password manualmente"
     },
     "setup": {
       "title": "Create password vault",
@@ -397,5 +408,19 @@
       "mkdirFailed": "Impossibile creare la cartella",
       "settingsNotInit": "SettingsStore non inizializzato"
     }
+  },
+  "update": {
+    "available": "È disponibile la versione {{version}}",
+    "current": "Versione attuale: {{version}}",
+    "later": "Più tardi",
+    "install": "Aggiorna",
+    "installVersion": "Installa {{version}}",
+    "downloading": "Download dell aggiornamento",
+    "installing": "Installazione in corso, l app si riavvierà...",
+    "check": "Cerca aggiornamenti",
+    "checking": "Controllo...",
+    "upToDate": "Hai l ultima versione",
+    "error": "Impossibile cercare aggiornamenti",
+    "currentVersion": "Versione: {{version}}"
   }
 }

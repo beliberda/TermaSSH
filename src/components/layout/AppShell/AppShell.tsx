@@ -8,6 +8,8 @@ import { ConnectPasswordModal } from '@components/terminal/ConnectPasswordModal/
 import { VaultUnlockModal } from '@components/vault/VaultUnlockModal/VaultUnlockModal';
 import { VaultSetupModal } from '@components/vault/VaultSetupModal/VaultSetupModal';
 import { SettingsPage } from '@components/settings/SettingsPage/SettingsPage';
+import { UpdateBanner } from '@components/update/UpdateBanner/UpdateBanner';
+import { ConfirmHost } from '@components/ui/ConfirmHost/ConfirmHost';
 import { FileConflictModal } from '@components/fileTransfer/FileConflictModal/FileConflictModal';
 import { useStores } from '@stores/index';
 import { useAppShortcuts } from '@hooks/useAppShortcuts';
@@ -26,6 +28,7 @@ export const AppShell = observer(function AppShell() {
     appStore,
     settingsStore,
     vaultStore,
+    updateStore,
   } = useStores();
 
   useAppShortcuts();
@@ -34,6 +37,7 @@ export const AppShell = observer(function AppShell() {
     sessionStore.load();
     void settingsStore.load();
     void vaultStore.init();
+    updateStore.start();
     void terminalStore.initListeners();
     void transferStore.initListeners();
 
@@ -48,6 +52,7 @@ export const AppShell = observer(function AppShell() {
     transferStore,
     settingsStore,
     vaultStore,
+    updateStore,
   ]);
 
   useEffect(() => {
@@ -127,7 +132,9 @@ export const AppShell = observer(function AppShell() {
       <VaultUnlockModal />
       <VaultSetupModal />
       <FileConflictModal />
+      <ConfirmHost />
+      <UpdateBanner />
     </div>
   );
 });
-
+

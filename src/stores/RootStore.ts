@@ -9,6 +9,7 @@ import { RemoteBrowserStore } from "./RemoteBrowserStore";
 import { TransferStore } from "./TransferStore";
 import { WorkspaceStore } from "./WorkspaceStore";
 import { VaultStore } from "./VaultStore";
+import { UpdateStore } from "./UpdateStore";
 
 export class RootStore {
   appStore: AppStore;
@@ -18,6 +19,7 @@ export class RootStore {
   fileConnectionStore: FileConnectionStore;
   settingsStore: SettingsStore;
   vaultStore: VaultStore;
+  updateStore: UpdateStore;
   localBrowserStore: LocalBrowserStore;
   remoteBrowserStore: RemoteBrowserStore;
   transferStore: TransferStore;
@@ -31,12 +33,14 @@ export class RootStore {
     this.fileConnectionStore = new FileConnectionStore();
     this.settingsStore = new SettingsStore();
     this.vaultStore = new VaultStore();
+    this.updateStore = new UpdateStore();
     this.localBrowserStore = new LocalBrowserStore();
     this.remoteBrowserStore = new RemoteBrowserStore();
     this.transferStore = new TransferStore();
     this.workspaceStore = new WorkspaceStore();
 
     this.settingsStore.setAppStore(this.appStore);
+    this.vaultStore.setSettingsStore(this.settingsStore);
     this.fileBrowserStore.setSettingsStore(this.settingsStore);
     this.fileBrowserStore.setWorkspaceStore(this.workspaceStore);
     this.localBrowserStore.setSettingsStore(this.settingsStore);
@@ -51,6 +55,7 @@ export class RootStore {
     this.fileConnectionStore.setSessionStore(this.sessionStore);
     this.fileConnectionStore.setVaultStore(this.vaultStore);
     this.fileConnectionStore.setWorkspaceStore(this.workspaceStore);
+    this.fileBrowserStore.setTransferStore(this.transferStore, this.sessionStore);
     this.transferStore.wire(
       this.localBrowserStore,
       this.remoteBrowserStore,

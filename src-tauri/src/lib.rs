@@ -73,6 +73,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             init_tracing(&app.handle());
 
@@ -94,6 +96,8 @@ pub fn run() {
             commands::credentials::vault_setup,
             commands::credentials::vault_unlock,
             commands::credentials::vault_lock,
+            commands::credentials::vault_remember,
+            commands::credentials::vault_try_auto_unlock,
             commands::credentials::vault_change_master,
             commands::credentials::credentials_set,
             commands::credentials::credentials_delete,

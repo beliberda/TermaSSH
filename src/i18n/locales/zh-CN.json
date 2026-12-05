@@ -225,11 +225,22 @@
     "rememberPassword": "Remember password",
     "rememberLockedHint": "Unlock the vault in settings to save passwords",
     "lock": "Lock vault",
+    "remember": {
+      "label": "记住主密码",
+      "untilReboot": "直到系统重启",
+      "duration": "按时间限制",
+      "never": "不记住",
+      "hours": "{{count}} 小时",
+      "days": "{{count}} 天",
+      "hint": "保存在系统密钥库中，系统重启或到期后自动清除。"
+    },
     "unlock": {
       "title": "Unlock password vault",
       "hint": "Enter your master password to use saved connection passwords.",
       "action": "Unlock",
-      "skip": "Continue without vault"
+      "skip": "Continue without vault",
+      "connectHint": "输入主密码以使用已保存的密码连接。",
+      "enterManually": "手动输入密码"
     },
     "setup": {
       "title": "Create password vault",
@@ -397,5 +408,19 @@
       "mkdirFailed": "无法创建文件夹",
       "settingsNotInit": "SettingsStore 未初始化"
     }
+  },
+  "update": {
+    "available": "发现新版本 {{version}}",
+    "current": "当前版本：{{version}}",
+    "later": "稍后",
+    "install": "更新",
+    "installVersion": "安装 {{version}}",
+    "downloading": "正在下载更新",
+    "installing": "正在安装，应用将重新启动…",
+    "check": "检查更新",
+    "checking": "正在检查…",
+    "upToDate": "已是最新版本",
+    "error": "检查更新失败",
+    "currentVersion": "版本：{{version}}"
   }
 }
