@@ -8,7 +8,6 @@ use uuid::Uuid;
 
 use crate::error::{IpcError, IpcResult};
 use crate::events::emit_connection_status;
-use crate::models::sftp::{RecursiveFileEntry, SftpEntry};
 use crate::models::SessionConfig;
 use crate::services::ftp::{self, SharedFtpClient};
 use crate::services::local_shell::LocalShellSession;
@@ -240,32 +239,6 @@ impl ConnectionPool {
         }
     }
 
-    pub async fn list_dir(&self, connection_id: &str, path: &str) -> IpcResult<Vec<SftpEntry>> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => {
-                let (entries, _) =
-                    crate::services::sftp::list_dir(ssh_handle, sftp, path).await?;
-                Ok(entries)
-            }
-            ConnectionKind::Ftp { client } => ftp::list_dir(client, path).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
-    pub async fn count_files(&self, connection_id: &str, remote_path: &str) -> IpcResult<u64> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => crate::services::sftp::count_files(ssh_handle, sftp, remote_path).await,
-            ConnectionKind::Ftp { client } => ftp::count_files(client, remote_path).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
     pub fn transfer_context(&self, connection_id: &str) -> IpcResult<TransferContext> {
         let handle = self.get(connection_id)?;
         match &handle.kind {
@@ -309,84 +282,6 @@ impl ConnectionPool {
             if let ConnectionKind::Ssh { transfer_pool, .. } = &handle.kind {
                 transfer_pool.set_max_concurrent(max);
             }
-        }
-    }
-
-    pub async fn list_files_recursive(
-        &self,
-        connection_id: &str,
-        remote_path: &str,
-    ) -> IpcResult<Vec<RecursiveFileEntry>> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => {
-                crate::services::sftp::list_files_recursive(ssh_handle, sftp, remote_path).await
-            }
-            ConnectionKind::Ftp { client } => {
-                ftp::list_files_recursive(client, remote_path).await
-            }
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
-    pub async fn mkdir(&self, connection_id: &str, remote_path: &str) -> IpcResult<()> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => crate::services::sftp::mkdir(ssh_handle, sftp, remote_path).await,
-            ConnectionKind::Ftp { client } => ftp::mkdir(client, remote_path).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
-    pub async fn delete(
-        &self,
-        connection_id: &str,
-        remote_path: &str,
-        is_directory: bool,
-    ) -> IpcResult<()> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => crate::services::sftp::delete(ssh_handle, sftp, remote_path, is_directory).await,
-            ConnectionKind::Ftp { client } => ftp::delete(client, remote_path, is_directory).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
-    pub async fn rename(
-        &self,
-        connection_id: &str,
-        old_path: &str,
-        new_path: &str,
-    ) -> IpcResult<()> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => crate::services::sftp::rename(ssh_handle, sftp, old_path, new_path).await,
-            ConnectionKind::Ftp { client } => ftp::rename(client, old_path, new_path).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
-        }
-    }
-
-    pub async fn fetch_to_cache(
-        &self,
-        app: &tauri::AppHandle,
-        connection_id: &str,
-        remote_path: &str,
-    ) -> IpcResult<String> {
-        let handle = self.get(connection_id)?;
-        match &handle.kind {
-            ConnectionKind::Ssh {
-                ssh_handle, sftp, ..
-            } => crate::services::sftp::fetch_to_cache(app, ssh_handle, sftp, remote_path).await,
-            ConnectionKind::Ftp { client } => ftp::fetch_to_cache(app, client, remote_path).await,
-            ConnectionKind::Local { .. } => Err(IpcError::new("connection.notSupported")),
         }
     }
 

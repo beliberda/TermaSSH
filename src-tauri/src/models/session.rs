@@ -111,15 +111,11 @@ struct SessionFolderImport {
 
 #[derive(Debug, Deserialize)]
 struct SessionsFileV1Import {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
     sessions: Vec<SessionConfigImport>,
 }
 
 #[derive(Debug, Deserialize)]
 struct SessionsFileV2Import {
-    #[serde(rename = "schemaVersion")]
-    schema_version: u32,
     #[serde(rename = "rootOrder", default)]
     root_order: Vec<String>,
     #[serde(default)]
@@ -230,15 +226,6 @@ impl SessionsFile {
                 .into_iter()
                 .map(|session| session.into_config_with_defaults())
                 .collect(),
-        }
-    }
-
-    pub fn migrate_from_v1(sessions: Vec<SessionConfig>) -> Self {
-        Self {
-            schema_version: 2,
-            root_order: sessions.iter().map(|s| s.id.clone()).collect(),
-            folders: Vec::new(),
-            sessions,
         }
     }
 

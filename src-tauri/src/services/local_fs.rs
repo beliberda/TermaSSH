@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::error::{IpcError, IpcResult};
 use crate::models::sftp::{RecursiveFileEntry, SftpEntry};
@@ -193,11 +193,6 @@ pub fn list_files_recursive(local_path: &str) -> IpcResult<Vec<RecursiveFileEntr
     let mut out = Vec::new();
     collect_files_recursive(p, "", &mut out)?;
     Ok(out)
-}
-
-pub fn normalize_local_path(path: &str) -> String {
-    let p = PathBuf::from(path);
-    p.to_string_lossy().to_string()
 }
 
 pub fn reveal_in_explorer(path: &str) -> IpcResult<()> {
