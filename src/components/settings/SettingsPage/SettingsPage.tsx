@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import { useStores } from '@stores/index';
 import type { AppSettings } from '@/types';
 import type { SettingsGroup } from '@stores/SettingsStore';
@@ -36,15 +37,7 @@ export const SettingsPage = observer(function SettingsPage() {
     };
   }, [vaultStore]);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        settingsStore.closeSettings();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [settingsStore]);
+  useEscapeClose(() => settingsStore.closeSettings());
 
   const update = <K extends keyof AppSettings>(
     key: K,
@@ -54,7 +47,7 @@ export const SettingsPage = observer(function SettingsPage() {
   };
 
   const handleSave = () => {
-    void settingsStore.save(values);
+    void settingsStore.save(values).then(() => vaultStore.syncRemember());
     setDraft(null);
   };
 
@@ -78,7 +71,7 @@ export const SettingsPage = observer(function SettingsPage() {
       case 'shortcuts':
         return <SettingsShortcutsSection values={values} onChange={update} />;
       case 'passwordManager':
-        return <SettingsPasswordManagerSection />;
+        return <SettingsPasswordManagerSection values={values} onChange={update} />;
       default:
         return null;
     }

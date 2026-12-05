@@ -190,7 +190,8 @@ impl ConfigService {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{SessionConfig, SessionFolder};
+    use crate::models::session::SessionFolder;
+    use crate::models::SessionConfig;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_sessions_path() -> PathBuf {

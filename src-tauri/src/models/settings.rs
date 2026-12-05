@@ -29,6 +29,19 @@ pub struct AppSettings {
     pub per_panel_opacity_enabled: bool,
     #[serde(default = "default_panel_opacity")]
     pub opacity: PanelOpacity,
+    /// "never" | "untilReboot" | "duration"
+    #[serde(default = "default_vault_remember_mode")]
+    pub vault_remember_mode: String,
+    #[serde(default = "default_vault_remember_hours")]
+    pub vault_remember_hours: u32,
+}
+
+fn default_vault_remember_mode() -> String {
+    "untilReboot".to_string()
+}
+
+fn default_vault_remember_hours() -> u32 {
+    24
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -111,6 +124,8 @@ impl Default for AppSettings {
             transparency_enabled: false,
             per_panel_opacity_enabled: false,
             opacity: default_panel_opacity(),
+            vault_remember_mode: default_vault_remember_mode(),
+            vault_remember_hours: default_vault_remember_hours(),
         }
     }
 }

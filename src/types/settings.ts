@@ -57,6 +57,8 @@ export const appSettingsSchema = z.object({
   transparencyEnabled: z.boolean().default(false),
   perPanelOpacityEnabled: z.boolean().default(false),
   opacity: panelOpacitySchema.default(defaultPanelOpacity),
+  vaultRememberMode: z.enum(['never', 'untilReboot', 'duration']).default('untilReboot'),
+  vaultRememberHours: z.number().int().min(1).max(720).default(24),
 });
 
 export type AppSettings = z.infer<typeof appSettingsSchema>;
@@ -77,4 +79,6 @@ export const defaultAppSettings: AppSettings = {
   transparencyEnabled: false,
   perPanelOpacityEnabled: false,
   opacity: { ...defaultPanelOpacity },
+  vaultRememberMode: 'untilReboot',
+  vaultRememberHours: 24,
 };

@@ -21,6 +21,17 @@ export async function vaultUnlock(masterPassword: string): Promise<void> {
   await safeInvoke('vault_unlock', { masterPassword });
 }
 
+export async function vaultTryAutoUnlock(): Promise<boolean> {
+  return safeInvoke<boolean>('vault_try_auto_unlock');
+}
+
+/** `null` clears the remembered session; `ttlSecs: null` means until reboot. */
+export async function vaultRemember(
+  policy: { ttlSecs: number | null } | null,
+): Promise<void> {
+  await safeInvoke('vault_remember', { policy });
+}
+
 export async function vaultLock(): Promise<void> {
   await safeInvoke('vault_lock');
 }

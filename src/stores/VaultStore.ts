@@ -3,6 +3,7 @@ import type { AppError } from '@i18n/types';
 import { getIpcErrorPayload } from '@ipc/client';
 import * as credentialsIpc from '@ipc/credentials';
 import type { CredentialEntry } from '@ipc/credentials';
+import type { SettingsStore } from './SettingsStore';
 
 export type PendingCredentialSave = {
   sessionId: string;
@@ -17,13 +18,43 @@ export class VaultStore {
   error: AppError | null = null;
   pendingSave: PendingCredentialSave | null = null;
   credentialEntries: CredentialEntry[] = [];
+  unlockForConnect = false;
+  private onUnlockResolved: ((unlocked: boolean) => void) | null = null;
+
+  private settingsStore: SettingsStore | null = null;
 
   constructor() {
     makeAutoObservable(this);
   }
 
+  setSettingsStore(settingsStore: SettingsStore) {
+    this.settingsStore = settingsStore;
+  }
+
+  /** Persists or clears the remembered unlock according to the current settings. */
+  async syncRemember() {
+    if (!this.isUnlocked) return;
+    const settings = this.settingsStore?.settings;
+    const mode = settings?.vaultRememberMode ?? 'untilReboot';
+    const policy =
+      mode === 'never'
+        ? null
+        : {
+            ttlSecs:
+              mode === 'duration'
+                ? (settings?.vaultRememberHours ?? 24) * 3600
+                : null,
+          };
+    try {
+      await credentialsIpc.vaultRemember(policy);
+    } catch (e) {
+      console.error('[VaultStore] remember failed:', e);
+    }
+  }
+
   async init() {
     try {
+      await credentialsIpc.vaultTryAutoUnlock().catch(() => false);
       const [exists, isUnlocked] = await Promise.all([
         credentialsIpc.vaultExists(),
         credentialsIpc.vaultIsUnlocked(),
@@ -34,6 +65,9 @@ export class VaultStore {
         this.isUnlockOpen = exists && !isUnlocked;
         this.error = null;
       });
+      if (isUnlocked) {
+        void this.loadCredentials();
+      }
     } catch (e) {
       runInAction(() => {
         this.error = getIpcErrorPayload(e);
@@ -67,6 +101,27 @@ export class VaultStore {
   skipUnlock() {
     this.isUnlockOpen = false;
     this.error = null;
+    this.settleUnlock(false);
+  }
+
+  /** Offers the master-password prompt before connecting; resolves with the unlock result. */
+  promptUnlockForConnect(): Promise<boolean> {
+    this.settleUnlock(false);
+    return new Promise<boolean>((resolve) => {
+      runInAction(() => {
+        this.unlockForConnect = true;
+        this.isUnlockOpen = true;
+        this.error = null;
+      });
+      this.onUnlockResolved = resolve;
+    });
+  }
+
+  private settleUnlock(unlocked: boolean) {
+    const cb = this.onUnlockResolved;
+    this.onUnlockResolved = null;
+    this.unlockForConnect = false;
+    cb?.(unlocked);
   }
 
   openSetup(pendingSave?: PendingCredentialSave) {
@@ -90,6 +145,8 @@ export class VaultStore {
         this.error = null;
       });
       await this.loadCredentials();
+      void this.syncRemember();
+      this.settleUnlock(true);
     } catch (e) {
       runInAction(() => {
         this.error = getIpcErrorPayload(e);
@@ -125,6 +182,7 @@ export class VaultStore {
         this.error = null;
       });
       await this.loadCredentials();
+      void this.syncRemember();
       return true;
     } catch (e) {
       runInAction(() => {
@@ -217,6 +275,7 @@ export class VaultStore {
         this.error = null;
       });
       await this.loadCredentials();
+      void this.syncRemember();
       return true;
     } catch (e) {
       runInAction(() => {

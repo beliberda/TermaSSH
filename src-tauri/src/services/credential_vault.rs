@@ -139,6 +139,33 @@ impl CredentialVaultService {
         Ok(())
     }
 
+    /// Raw derived key of the unlocked vault, used to restore the session after a restart.
+    pub fn export_key(&self) -> Option<[u8; KEY_LEN]> {
+        self.state.as_ref().map(|s| s.key.0)
+    }
+
+    pub fn unlock_with_key(&mut self, key_bytes: [u8; KEY_LEN]) -> IpcResult<()> {
+        if !self.exists() {
+            return Err(IpcError::new("vault.notFound"));
+        }
+
+        let raw = fs::read(&self.file_path)
+            .map_err(|e| IpcError::with_str_detail("unknown", "raw", e.to_string()))?;
+        let (salt, nonce, ciphertext) = parse_file(&raw)?;
+        let data = decrypt(&key_bytes, &nonce, &ciphertext)?;
+
+        if data.schema_version != SCHEMA_VERSION {
+            return Err(IpcError::new("vault.unsupportedSchema"));
+        }
+
+        self.state = Some(UnlockedState {
+            entries: data.entries,
+            salt,
+            key: DerivedKey(key_bytes),
+        });
+        Ok(())
+    }
+
     pub fn lock(&mut self) {
         self.state = None;
     }

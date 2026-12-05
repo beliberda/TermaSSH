@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
+import type { AppSettings } from '@/types';
 import { useStores } from '@stores/index';
 import styles from '../SettingsPage.module.css';
 
+type Props = {
+  values: AppSettings;
+  onChange: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
+};
+
 export const SettingsPasswordManagerSection = observer(
-  function SettingsPasswordManagerSection() {
+  function SettingsPasswordManagerSection({ values, onChange }: Props) {
     const { t } = useTranslation();
     const { vaultStore, sessionStore } = useStores();
     const errorMessage = useAppErrorMessage(vaultStore.error);
@@ -89,6 +95,45 @@ export const SettingsPasswordManagerSection = observer(
           {t('settings.groups.passwordManager')}
         </h2>
         {errorMessage && <p className={styles.error}>{errorMessage}</p>}
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="vault-remember-mode">
+            {t('vault.remember.label')}
+          </label>
+          <select
+            id="vault-remember-mode"
+            className={styles.input}
+            value={values.vaultRememberMode}
+            onChange={(e) =>
+              onChange(
+                'vaultRememberMode',
+                e.target.value as AppSettings['vaultRememberMode'],
+              )
+            }
+          >
+            <option value="untilReboot">{t('vault.remember.untilReboot')}</option>
+            <option value="duration">{t('vault.remember.duration')}</option>
+            <option value="never">{t('vault.remember.never')}</option>
+          </select>
+          {values.vaultRememberMode === 'duration' && (
+            <select
+              className={styles.input}
+              value={values.vaultRememberHours}
+              onChange={(e) =>
+                onChange('vaultRememberHours', Number(e.target.value))
+              }
+            >
+              {[1, 8, 24, 168, 720].map((h) => (
+                <option key={h} value={h}>
+                  {h < 24
+                    ? t('vault.remember.hours', { count: h })
+                    : t('vault.remember.days', { count: h / 24 })}
+                </option>
+              ))}
+            </select>
+          )}
+          <p className={styles.hint}>{t('vault.remember.hint')}</p>
+        </div>
 
         {!vaultStore.exists && !showSetupForm && (
           <>
