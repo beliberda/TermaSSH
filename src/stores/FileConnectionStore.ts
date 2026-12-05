@@ -70,6 +70,18 @@ export class FileConnectionStore {
       void this.openTab(sessionId);
       return;
     }
+    if (this.vaultStore?.exists) {
+      void this.vaultStore.promptUnlockForConnect().then((unlocked) => {
+        if (unlocked) {
+          void this.openTab(sessionId);
+        } else {
+          runInAction(() => {
+            this.pendingConnect = { sessionId };
+          });
+        }
+      });
+      return;
+    }
     this.pendingConnect = { sessionId };
   }
 

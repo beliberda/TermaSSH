@@ -183,6 +183,13 @@ export class TerminalStore {
         await this.openTab(sessionId, undefined, resolved);
         return;
       }
+      if (this.vaultStore?.exists) {
+        const unlocked = await this.vaultStore.promptUnlockForConnect();
+        if (unlocked) {
+          await this.openTab(sessionId, undefined, resolved);
+          return;
+        }
+      }
       runInAction(() => {
         this.pendingConnect = { sessionId };
       });
@@ -329,10 +336,15 @@ export class TerminalStore {
 
     if (resolved.authType === 'password' && !password) {
       if (!this.vaultStore?.isUnlocked) {
-        runInAction(() => {
-          this.pendingConnect = { sessionId, reconnectTabId: tabId };
-        });
-        return;
+        const unlocked = this.vaultStore?.exists
+          ? await this.vaultStore.promptUnlockForConnect()
+          : false;
+        if (!unlocked) {
+          runInAction(() => {
+            this.pendingConnect = { sessionId, reconnectTabId: tabId };
+          });
+          return;
+        }
       }
     }
 

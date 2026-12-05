@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import { useStores } from '@stores/index';
 import styles from './VaultUnlockModal.module.css';
 
@@ -10,6 +11,11 @@ export const VaultUnlockModal = observer(function VaultUnlockModal() {
   const { vaultStore } = useStores();
   const [masterPassword, setMasterPassword] = useState('');
   const errorMessage = useAppErrorMessage(vaultStore.error);
+
+  useEscapeClose(() => {
+    vaultStore.skipUnlock();
+    setMasterPassword('');
+  }, vaultStore.isUnlockOpen);
 
   if (!vaultStore.isUnlockOpen) return null;
 
@@ -35,7 +41,9 @@ export const VaultUnlockModal = observer(function VaultUnlockModal() {
         aria-modal="true"
       >
         <h2 className={styles.title}>{t('vault.unlock.title')}</h2>
-        <p className={styles.hint}>{t('vault.unlock.hint')}</p>
+        <p className={styles.hint}>
+          {t(vaultStore.unlockForConnect ? 'vault.unlock.connectHint' : 'vault.unlock.hint')}
+        </p>
         {errorMessage && <p className={styles.error}>{errorMessage}</p>}
         <div className={styles.field}>
           <label className={styles.label} htmlFor="vault-unlock-password">
@@ -59,7 +67,7 @@ export const VaultUnlockModal = observer(function VaultUnlockModal() {
             className={`${styles.btn} ${styles.btnSecondary}`}
             onClick={handleSkip}
           >
-            {t('vault.unlock.skip')}
+            {t(vaultStore.unlockForConnect ? 'vault.unlock.enterManually' : 'vault.unlock.skip')}
           </button>
           <button
             type="button"
