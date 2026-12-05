@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
+import { useEscapeClose } from "@hooks/useEscapeClose";
 import { useStores } from "@stores/index";
 import {
   getDefaultPort,
@@ -26,6 +27,11 @@ export const SessionForm = observer(function SessionForm() {
   }, [sessionStore.isFormOpen, sessionStore.editingSession?.id]);
 
   const session = draft ?? sessionStore.editingSession;
+
+  useEscapeClose(() => {
+    setDraft(null);
+    sessionStore.closeForm();
+  }, sessionStore.isFormOpen && Boolean(session));
 
   if (!sessionStore.isFormOpen || !session) {
     return null;

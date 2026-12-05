@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import type { SessionConfig } from '@/types';
+import { confirmDelete } from '@/ui/confirm/confirmStore';
 import { useStores } from '@stores/index';
 import { connectSession } from '@utils/connectSession';
 import styles from './SessionContextMenu.module.css';
@@ -75,9 +76,12 @@ export const SessionContextMenu = observer(function SessionContextMenu({
   };
 
   const handleDelete = () => {
-    if (window.confirm(t('sidebar.sessions.deleteConfirm', { name: session.name }))) {
-      void sessionStore.deleteSession(session.id);
-    }
+    void confirmDelete(
+      t('sidebar.sessions.deleteConfirm', { name: session.name }),
+      anchor,
+    ).then((ok) => {
+      if (ok) void sessionStore.deleteSession(session.id);
+    });
     onClose();
   };
 

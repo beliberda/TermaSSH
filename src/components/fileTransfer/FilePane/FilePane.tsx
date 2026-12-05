@@ -218,7 +218,7 @@ export const FilePane = observer(function FilePane({
               : undefined
           }
           onRename={(entry) => store.startRename(entry)}
-          onDelete={(entry) => void store.deleteEntry(entry)}
+          onDelete={(entry, anchor) => void store.deleteEntry(entry, anchor)}
           onCopyPath={(path) => void store.copyPath(path)}
         />
       )}

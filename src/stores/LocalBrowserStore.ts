@@ -1,3 +1,4 @@
+import { confirmDelete, type ConfirmAnchor } from '@/ui/confirm/confirmStore';
 import { makeAutoObservable, runInAction } from "mobx";
 import type { SftpEntry } from "@/types";
 import type { AppError } from "@i18n/types";
@@ -251,20 +252,21 @@ export class LocalBrowserStore {
     }
   }
 
-  async deleteEntry(entry: SftpEntry) {
+  async deleteEntry(entry: SftpEntry, anchor?: ConfirmAnchor) {
     this.cancelRename();
 
     if (entry.isDirectory) {
-      const ok = window.confirm(
-        i18n.t("files.confirm.deleteDir", {
+      const ok = await confirmDelete(
+i18n.t("files.confirm.deleteDir", {
           name: entry.name,
           path: entry.path,
           count: 0,
         }),
-      );
+anchor,
+);
       if (!ok) return;
     } else if (
-      !window.confirm(i18n.t("files.confirm.deleteFile", { name: entry.name }))
+      !(await confirmDelete(i18n.t("files.confirm.deleteFile", { name: entry.name }), anchor))
     ) {
       return;
     }

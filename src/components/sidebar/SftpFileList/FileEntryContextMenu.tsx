@@ -108,7 +108,7 @@ export const FileEntryContextMenu = observer(function FileEntryContextMenu({
         type="button"
         className={`${styles.menuItem} ${styles.menuItemDanger}`}
         onClick={() => {
-          void fileBrowserStore.deleteEntry(entry);
+          void fileBrowserStore.deleteEntry(entry, anchor);
           onClose();
         }}
       >

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import { useStores } from '@stores/index';
 import styles from './FileConflictModal.module.css';
 
@@ -15,6 +16,8 @@ export const FileConflictModal = observer(function FileConflictModal() {
   const [remember, setRemember] = useState(false);
 
   const conflict = transferStore.pendingConflict;
+  useEscapeClose(() => transferStore.resolveConflict('skip', false), Boolean(conflict));
+
   if (!conflict) return null;
 
   return (

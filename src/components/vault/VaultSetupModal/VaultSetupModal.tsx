@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import { useStores } from '@stores/index';
 import styles from '../VaultUnlockModal/VaultUnlockModal.module.css';
 
@@ -11,6 +12,12 @@ export const VaultSetupModal = observer(function VaultSetupModal() {
   const [masterPassword, setMasterPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const errorMessage = useAppErrorMessage(vaultStore.error);
+
+  useEscapeClose(() => {
+    vaultStore.closeSetup();
+    setMasterPassword('');
+    setConfirmPassword('');
+  }, vaultStore.isSetupOpen);
 
   if (!vaultStore.isSetupOpen) return null;
 

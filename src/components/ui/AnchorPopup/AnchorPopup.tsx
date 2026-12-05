@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import styles from './AnchorPopup.module.css';
 
 interface AnchorPopupProps {
@@ -15,6 +16,7 @@ export function AnchorPopup({
   className,
 }: AnchorPopupProps) {
   const menuRef = useRef<HTMLDivElement>(null);
+  useEscapeClose(onClose);
 
   useLayoutEffect(() => {
     const menu = menuRef.current;
@@ -41,15 +43,9 @@ export function AnchorPopup({
       onClose();
     };
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-
     document.addEventListener('mousedown', handleMouseDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleMouseDown);
-      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [onClose]);
 

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import type { SessionFolder } from '@/types';
+import { confirmDelete } from '@/ui/confirm/confirmStore';
 import { useStores } from '@stores/index';
 import styles from './SessionContextMenu.module.css';
 
@@ -68,13 +69,12 @@ export const FolderContextMenu = observer(function FolderContextMenu({
   };
 
   const handleDelete = () => {
-    if (
-      window.confirm(
-        t('sidebar.folder.deleteConfirm', { name: folder.name }),
-      )
-    ) {
-      sessionStore.deleteFolder(folder.id);
-    }
+    void confirmDelete(
+      t('sidebar.folder.deleteConfirm', { name: folder.name }),
+      anchor,
+    ).then((ok) => {
+      if (ok) sessionStore.deleteFolder(folder.id);
+    });
     onClose();
   };
 

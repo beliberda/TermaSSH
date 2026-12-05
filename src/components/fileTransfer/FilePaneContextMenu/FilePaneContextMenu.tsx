@@ -17,7 +17,7 @@ interface FilePaneContextMenuProps {
   onOpenInEditor?: (entry: SftpEntry) => void;
   onRevealInExplorer?: (entry: SftpEntry) => void;
   onRename?: (entry: SftpEntry) => void;
-  onDelete?: (entry: SftpEntry) => void;
+  onDelete?: (entry: SftpEntry, anchor: { x: number; y: number }) => void;
   onCopyPath?: (path: string) => void;
 }
 
@@ -144,7 +144,7 @@ export function FilePaneContextMenu({
           type="button"
           className={`${menuStyles.menuItem} ${menuStyles.menuItemDanger}`}
           onClick={() => {
-            void onDelete(entry);
+            void onDelete(entry, anchor);
             onClose();
           }}
         >

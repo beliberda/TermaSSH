@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { useAppErrorMessage } from '@i18n/useAppErrorMessage';
+import { useEscapeClose } from '@hooks/useEscapeClose';
 import { useStores } from '@stores/index';
 import styles from './ConnectPasswordModal.module.css';
 
@@ -34,6 +35,11 @@ export const ConnectPasswordModal = observer(function ConnectPasswordModal() {
   const sessionError = useAppErrorMessage(
     pending && !session ? { code: 'session.notFoundInList' } : null,
   );
+
+  useEscapeClose(() => {
+    terminalStore.cancelPendingConnect();
+    fileConnectionStore.cancelPendingConnect();
+  }, Boolean(pending));
 
   if (!pending) return null;
 

@@ -3,6 +3,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { observer } from "mobx-react-lite";
 import { useTranslation } from "react-i18next";
+import { anchorFromElement, confirmAt } from "@/ui/confirm/confirmStore";
 import type { SessionConfig } from "@/types";
 import { useStores } from "@stores/index";
 import styles from "./SessionList.module.css";
@@ -72,13 +73,12 @@ export const SessionItemRow = observer(function SessionItemRow({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
-          if (
-            window.confirm(
-              t("sidebar.sessions.deleteConfirm", { name: session.name }),
-            )
-          ) {
-            void sessionStore.deleteSession(session.id);
-          }
+          void confirmAt({
+            anchor: anchorFromElement(e.currentTarget),
+            message: t("sidebar.sessions.deleteConfirm", { name: session.name }),
+          }).then((ok) => {
+            if (ok) void sessionStore.deleteSession(session.id);
+          });
         }}
       >
         ×

@@ -1,3 +1,4 @@
+import { confirmDelete, type ConfirmAnchor } from '@/ui/confirm/confirmStore';
 import { makeAutoObservable, runInAction } from "mobx";
 import type { ConnectionStatus, SessionConfig, SftpEntry } from "@/types";
 import { getSessionLocalPath, getSessionRemotePath } from "@/types/session";
@@ -373,7 +374,7 @@ export class RemoteBrowserStore {
     }
   }
 
-  async deleteEntry(entry: SftpEntry) {
+  async deleteEntry(entry: SftpEntry, anchor?: ConfirmAnchor) {
     if (!this.connectionId) return;
     this.cancelRename();
 
@@ -387,13 +388,14 @@ export class RemoteBrowserStore {
           this.connectionId,
           entry.path,
         );
-        const ok = window.confirm(
-          i18n.t("files.confirm.deleteDir", {
+        const ok = await confirmDelete(
+i18n.t("files.confirm.deleteDir", {
             name: entry.name,
             path: entry.path,
             count,
           }),
-        );
+anchor,
+);
         if (!ok) {
           runInAction(() => {
             this.isLoading = false;
@@ -412,7 +414,7 @@ export class RemoteBrowserStore {
     }
 
     if (
-      !window.confirm(i18n.t("files.confirm.deleteFile", { name: entry.name }))
+      !(await confirmDelete(i18n.t("files.confirm.deleteFile", { name: entry.name }), anchor))
     ) {
       return;
     }
